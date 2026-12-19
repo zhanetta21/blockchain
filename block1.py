@@ -96,7 +96,7 @@ def mine(state: dict, miner: str = DEFAULT_MINER) -> dict:
             "author": miner
         }
         h = header_hash(header)
-        if h.startswith("0000"):
+        if h.startswith("00"):
             block = {
                 
                 "header": header,
@@ -108,3 +108,30 @@ def mine(state: dict, miner: str = DEFAULT_MINER) -> dict:
             return block
         nonce += 1
 # Task 5
+def verify_block(block: dict, previous_block: dict | None = None, difficulty: int = 2) -> bool:
+    header = block.get("header")
+    records = block.get("records")
+    if previous_block is None:
+        if header.get("index") !=0 or header.get("previous_hash") != "0" * 64 :
+            return False
+    else:
+        if header.get("index") != previous_block.get("index") + 1:
+            return False
+        if header.get("previous_hash") != previous_block.get("hash"):
+            return False
+        if not block.get("hash").startswith("0" * difficulty):
+            return False
+    if block.get("hash") != header_hash(header):
+        return False
+    if header.get("merkle_root") != merkle_root(records):
+        return False
+    return True
+def verify_chain(chain: list[dict], difficulty: int = 2) -> tuple[bool, list[str]]:
+    if not chain:
+        return False, ["Chain is empty"]
+    if not verify_block(chain[0],None, difficulty=difficulty):
+        return False, ["Genesis block is invalid"]
+    for i in range(1, len(chain)):
+        if not verify_block(chain[i], chain[i - 1], difficulty=difficulty):
+            return False, [f"Block {i} is invalid"]
+    return True, "Blockchain is valid"
