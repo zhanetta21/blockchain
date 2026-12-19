@@ -78,4 +78,33 @@ def load_chain(filename: str = CHAIN_FILE) -> list[dict]:
         chain = [genesis_block]
         save_chain(chain, filename)
         return chain
-    
+# Task 4
+def mine(state: dict, miner: str = DEFAULT_MINER) -> dict:
+    blocks = state["blocks"]
+    previous_block = blocks[-1]
+    records = [f"reward -> {miner}: {reward}"] + list(state["pending_records"])
+    merkle_root_hash = merkle_root(records)
+    nonce = 0
+    while True:
+        timestamp = int(time.time())
+        header = {
+            "version": 1,
+            "previous_hash": previous_block["hash"],
+            "merkle_root": merkle_root_hash,
+            "timestamp": timestamp,
+            "nonce": nonce,
+            "author": miner
+        }
+        h = header_hash(header)
+        if h.startswith("0000"):
+            block = {
+                
+                "header": header,
+                "records": records,
+                "hash": h
+            }
+            blocks.append(block)
+            state["pending_records"].clear()
+            return block
+        nonce += 1
+# Task 5
