@@ -191,10 +191,10 @@ def verify_chain(chain: list[dict], difficulty: int | str = "00") -> tuple[bool,
 def print_menu(state: dict, filename: str, miner: str, author: str, difficulty: int) -> None:
     print("\nBlockchain Menu:")
     print("1. Add Record")
-    print("2. Mine Block")
-    print("3. Verify Chain")
-    print("4. Print Chain")
-    print("5. Exit")
+    print("2. View Pending Records")
+    print("3. Mine Chain")
+    print("4. Verify Chain")
+    print("5. Print Chain")
     print("6. Verify Merkle Proof")
     print("0. Exit")
 def click(filename: str = CHAIN_FILE, miner: str = DEFAULT_MINER, difficulty: int = 2, author: str = DEFAULT_AUTHOR) -> None:

@@ -1,0 +1,36 @@
+{
+    "blocks": [
+        {
+            "header": {
+                "index": 0,
+                "version": 1,
+                "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "merkle_root": "ff5d00018da558bc9d49bf970c1d4655304835092bc9921e84ce685dba768d1f",
+                "timestamp": 1797770195,
+                "author": "Zhanetta"
+            },
+            "records": [
+                "Genesis Block"
+            ],
+            "hash": "b5e4e9f06a86c91377651c6099cb21236e6b2c21706741e717109384e7752c4e"
+        },
+        {
+            "header": {
+                "index": 1,
+                "version": 1,
+                "previous_hash": "b5e4e9f06a86c91377651c6099cb21236e6b2c21706741e717109384e7752c4e",
+                "merkle_root": "22154ada6ac41d4398514c46946eee3d617e2d1f8e5221700a1cbec56c502d87",
+                "timestamp": 1797770222,
+                "nonce": 284,
+                "author": "Miner1"
+            },
+            "records": [
+                "reward -> Miner1: 10",
+                "151",
+                "970"
+            ],
+            "hash": "001bd030f0747a908e5dcfcffcfad5adad1e692d6a14ed65c5b9807a8714f231"
+        }
+    ],
+    "pending_records": []
+}
