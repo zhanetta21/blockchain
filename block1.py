@@ -3,7 +3,7 @@ import json
 import time
 # Task 1 - continue
 from sha256 import sha_256
-CHAIN_FILE = "chain.json"
+CHAIN_FILE = "chain_block.json"
 DEFAULT_MINER = "Miner1"
 DEFAULT_AUTHOR = "Zhanetta"
 DEFAULT_DIFFICULTY = "00"
@@ -153,14 +153,22 @@ def verify_block(block: dict, previous_block: dict | None = None, difficulty: in
         return False
     return True
 def verify_chain(chain: list[dict], difficulty: int | str = "00") -> tuple[bool, list[str]]:
-	if not chain:
-		return False, ["Chain is empty"]
-	if not verify_block(chain[0],None, difficulty=difficulty):
-		return False, ["Genesis block is invalid"]
-	for i in range(1, len(chain)):
-		if not verify_block(chain[i], chain[i - 1], difficulty=difficulty):
-			return False, [f"Block {i} is invalid"]
-	return True, "Blockchain is valid"
+    if not chain:
+        return False, ["Chain is empty"]
+
+    errors: list[str] = []
+
+    if not verify_block(chain[0], None, difficulty=difficulty):
+        errors.append("Genesis block is invalid")
+
+    for i in range(1, len(chain)):
+        if not verify_block(chain[i], chain[i - 1], difficulty=difficulty):
+            errors.append(f"Block {i} is invalid")
+
+    if errors:
+        return False, errors
+
+    return True, ["Blockchain is valid"]
 # Task 6
 def print_menu(state: dict, filename: str, miner: str, author: str, difficulty: int) -> None:
 	print("\nBlockchain Menu:")
@@ -170,48 +178,63 @@ def print_menu(state: dict, filename: str, miner: str, author: str, difficulty: 
 	print("4. Print Chain")
 	print("5. Exit")
 def click(filename: str = CHAIN_FILE, miner: str = DEFAULT_MINER, difficulty: int = 2, author: str = DEFAULT_AUTHOR) -> None:
-	while True:
-		state = load_chain(filename, author=author)
-		print_menu(state, filename, miner, author=author, difficulty=difficulty)
-		choice = input("Enter your choice (1-5): ").strip()
-		if choice == "1":
-			record = input("Enter the record to add: ").strip()
-			state["pending_records"].append(record)
-			save_chain(state, filename)
-			print(f"Record added: {record}")
-		elif choice == "2":
-			if not state["pending_records"]:
-				print("No pending records to mine.")
-			else:
-				for i, record in enumerate(state["pending_records"], 1):
-					print(f"{i}. {record}")
-		elif choice == "3":
-			block = mine(state, miner)
-			save_chain(state, filename)
-			header = block["header"]
-			print(
-				f"Block #{len(state['blocks']) - 1} | nonce: {header['nonce']} | "
-				f"merkle_root: {header['merkle_root']} | hash: {block['hash']}")
-		elif choice == "4":
-			ok, message = verify_chain(state["blocks"], difficulty=difficulty)
-			print(message)
-		elif choice == "5":
-			print(json.dumps(state["blocks"], indent=4, ensure_ascii=False))
-		elif choice == "6":
-			try:
-				block_index = int(input("Enter the block index to verify: ").strip())
-				record_index = int(input("Enter the record index to verify: ").strip())
-				block = state["blocks"][block_index]
-				records = block["records"][record_index]
-				proof = merkle_proof(block["records"], record_index)
-				valid = verify_merkle_proof(hash_record(records), proof, block["header"]["merkle_root"], record_index)
-				print(f"Merkle proof verification for record {record_index} in block {block_index}: {'Valid' if valid else 'Invalid'}")
-			except (IndexError, ValueError) as e:
-				print(f"Error: {e}")
-		elif choice == "0":
-			break
-		else:
-			print("Invalid choice. Please enter a number between 1 and 5.")
+    while True:
+        state = load_chain(filename, author=author)
+        print_menu(state, filename, miner, author=author, difficulty=difficulty)
+        choice = input("Enter your choice (0-6): ").strip()
+        if choice == "1":
+            record = input("Enter the record to add: ").strip()
+            if not record:
+                print("Record cannot be empty.")
+                continue
+            state["pending_records"].append(record)
+            save_chain(state, filename)
+            print(f"Record added: {record}")
+        elif choice == "2":
+            if not state["pending_records"]:
+                print("No pending records to mine.")
+            else:
+                for i, record in enumerate(state["pending_records"], 1):
+                    print(f"{i}. {record}")
+        elif choice == "3":
+            if not state["pending_records"]:
+                print("No pending records to mine.")
+                continue
+            block = mine(state, miner)
+            save_chain(state, filename)
+            header = block["header"]
+            print(
+                f"Block #{len(state['blocks']) - 1} | nonce: {header['nonce']} | "
+                f"merkle_root: {header['merkle_root']} | hash: {block['hash']}"
+            )
+        elif choice == "4":
+            ok, message = verify_chain(state["blocks"], difficulty=difficulty)
+            print(message)
+        elif choice == "5":
+            print(json.dumps(state["blocks"], indent=4, ensure_ascii=False))
+        elif choice == "6":
+            try:
+                block_index = int(input("Enter the block index to verify: ").strip())
+                record_index = int(input("Enter the record index to verify: ").strip())
+                block = state["blocks"][block_index]
+                record = block["records"][record_index]
+                proof = merkle_proof(block["records"], record_index)
+                valid = verify_merkle_proof(
+                    hash_record(record),
+                    proof,
+                    block["header"]["merkle_root"],
+                    record_index,
+                )
+                print(
+                    f"Merkle proof verification for record {record_index} "
+                    f"in block {block_index}: {'Valid' if valid else 'Invalid'}"
+                )
+            except (IndexError, ValueError) as e:
+                print(f"Error: {e}")
+        elif choice == "0":
+            break
+        else:
+            print("Invalid choice. Please enter a number between 0 and 6.")
 def parse_arguments() -> argparse.Namespace:
 	parser = argparse.ArgumentParser(description="Blockchain CLI")
 	parser.add_argument("--filename", type=str, default=CHAIN_FILE, help="Path to the blockchain file")
