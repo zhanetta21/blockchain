@@ -1,6 +1,7 @@
 # Ai(gemini): parts of this code were checked and corrected by AI.
 import json
 import time
+import argparse
 # Task 1 - continue
 from sha256 import sha_256
 CHAIN_FILE = "chain_block.json"
