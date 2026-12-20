@@ -1,0 +1,48 @@
+import json # [AI]
+import tempfile # [AI]
+import unittest # [AI]
+from pathlib import Path # [AI]
+
+import sha256 as sha_mod # [AI]
+import block1 as blk_mod # [AI]
+
+
+class TestBlockchainAssignment(unittest.TestCase): # [AI]
+    def test_sha256_known_vectors(self): # [AI]
+        self.assertEqual( # [AI]
+            sha_mod.sha256_hex(""), # [AI]
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", # [AI]
+        ) # [AI]
+        self.assertEqual( # [AI]
+            sha_mod.sha256_hex("abc"), # [AI]
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", # [AI]
+        ) # [AI]
+
+    def test_merkle_root_and_proof(self): # [AI]
+        txs = ["a", "b", "c"] # [AI]
+        root = blk_mod.merkle_root(txs) # [AI]
+        self.assertEqual( # [AI]
+            root, # [AI]
+            "0bdf27bf7ec894ca7cadfe491ec1a3ece840f117989e8c5e9bd7086467bf6c38", # [AI]
+        ) # [AI]
+        proof = blk_mod.merkle_proof(txs, 0) # [AI]
+        self.assertTrue(blk_mod.verify_merkle_proof("a", proof, root)) # [AI]
+
+    def test_mine_and_verify_chain(self): # [AI]
+        with tempfile.TemporaryDirectory() as tmp: # [AI]
+            chain_path = Path(tmp) / "chain_block.json" # [AI]
+            data = blk_mod.load_or_init_chain(str(chain_path), "Genesis") # [AI]
+            data["pending"].extend(["Alice -> Bob: 10", "Bob -> Carol: 5"]) # [AI]
+            block = blk_mod.mine_block(data, miner="Miner1") # [AI]
+            data["chain"].append(block) # [AI]
+            data["pending"].clear() # [AI]
+            chain_path.write_text(json.dumps(data), encoding="utf-8") # [AI]
+
+            loaded = json.loads(chain_path.read_text(encoding="utf-8")) # [AI]
+            ok, _ = blk_mod.verify_chain(loaded) # [AI]
+            self.assertTrue(ok) # [AI]
+            self.assertTrue(loaded["chain"][-1]["hash"].startswith("00")) # [AI]
+
+
+if __name__ == "__main__": # [AI]
+    unittest.main() # [AI]
