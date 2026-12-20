@@ -1,4 +1,4 @@
-import argparse
+# Ai(gemini): parts of this code were checked and corrected by AI.
 import json
 import time
 # Task 1 - continue

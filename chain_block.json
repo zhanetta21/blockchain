@@ -30,6 +30,23 @@
                 "970"
             ],
             "hash": "001bd030f0747a908e5dcfcffcfad5adad1e692d6a14ed65c5b9807a8714f231"
+        },
+        {
+            "header": {
+                "index": 2,
+                "version": 1,
+                "previous_hash": "001bd030f0747a908e5dcfcffcfad5adad1e692d6a14ed65c5b9807a8714f231",
+                "merkle_root": "821ea5e4e979cc078fe7d8fe9fa70fa41573fe4626d2b33c9aa2e29a39ce2e74",
+                "timestamp": 1797770533,
+                "nonce": 127,
+                "author": "Miner1"
+            },
+            "records": [
+                "reward -> Miner1: 10",
+                "650",
+                "350"
+            ],
+            "hash": "0069bd41c629f83d277220f4aea49c8645af4b3e1f679b41725a8c67ba91e269"
         }
     ],
     "pending_records": []
