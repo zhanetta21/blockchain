@@ -189,12 +189,14 @@ def verify_chain(chain: list[dict], difficulty: int | str = "00") -> tuple[bool,
     return True, ["Blockchain is valid"]
 # Task 6
 def print_menu(state: dict, filename: str, miner: str, author: str, difficulty: int) -> None:
-	print("\nBlockchain Menu:")
-	print("1. Add Record")
-	print("2. Mine Block")
-	print("3. Verify Chain")
-	print("4. Print Chain")
-	print("5. Exit")
+    print("\nBlockchain Menu:")
+    print("1. Add Record")
+    print("2. Mine Block")
+    print("3. Verify Chain")
+    print("4. Print Chain")
+    print("5. Exit")
+    print("6. Verify Merkle Proof")
+    print("0. Exit")
 def click(filename: str = CHAIN_FILE, miner: str = DEFAULT_MINER, difficulty: int = 2, author: str = DEFAULT_AUTHOR) -> None:
     while True:
         state = load_chain(filename, author=author)
@@ -218,7 +220,7 @@ def click(filename: str = CHAIN_FILE, miner: str = DEFAULT_MINER, difficulty: in
             if not state["pending_records"]:
                 print("No pending records to mine.")
                 continue
-            block = mine(state, miner)
+            block = mine(state, miner, difficulty=difficulty)
             save_chain(state, filename)
             header = block["header"]
             print(
