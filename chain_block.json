@@ -13,6 +13,22 @@
                 "Genesis Block"
             ],
             "hash": "f7233a5da4a1e48502b1108e47255e275aaaebb2ded36b2bb42cbe51a29a1f72"
+        },
+        {
+            "header": {
+                "version": 1,
+                "previous_hash": "f7233a5da4a1e48502b1108e47255e275aaaebb2ded36b2bb42cbe51a29a1f72",
+                "merkle_root": "07d029452beca4ee89478336fde077580a2f3a52c050589a27fdf93b40f7a027",
+                "timestamp": 1797769615,
+                "nonce": 451,
+                "author": "Miner1"
+            },
+            "records": [
+                "reward -> Miner1: 10",
+                "150",
+                "600"
+            ],
+            "hash": "00882aca3ddb3a1836dd07241f37c4481a16203ac082939b6d0d93422b04ba33"
         }
     ],
     "pending_records": []

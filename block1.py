@@ -29,28 +29,43 @@ def merkle_levels(records: list[str]) -> list[list[str]]:
     return levels
 def merkle_root(records: list[str]) -> str:
 	return merkle_levels(records)[-1][0]
-def merkle_proof(records: list[str], index: int) -> list[str]:
-	if not records or index < 0 or index >= len(records):
-		raise ValueError("Invalid records or index")
-	proof = []
-	position = index
-	for level in merkle_levels(records)[:-1]:
-		if len(level) % 2 == 1:
-			level.append(level[-1])
-			if position == len(level) - 1:
-				proof.append(level[position + 1], side="right")
-			else:
-				proof.append(level[position - 1], side="left")
-				position //= 2
-				return proof
-def verify_merkle_proof(leaf_hash: str, proof: list[str], root_hash: str, index: int) -> bool:
-	current_hash = leaf_hash     
-	for step in proof:
-		if step["side"] == "left":
-			current_hash = hash_pair(step["hash"], current_hash)
-		else:
-			current_hash = hash_pair(current_hash, step["hash"])
-			return current_hash == root_hash
+def merkle_proof(records: list[str], index: int) -> list[dict[str, str]]:
+    if not records or index < 0 or index >= len(records):
+        raise ValueError("Invalid records or index")
+
+    proof: list[dict[str, str]] = []
+    position = index
+
+    for level in merkle_levels(records)[:-1]:
+        if len(level) % 2 == 1:
+            level = level + [level[-1]]
+
+        if position % 2 == 0:
+            sibling_hash = level[position + 1]
+            side = "right"
+        else:
+            sibling_hash = level[position - 1]
+            side = "left"
+
+        proof.append({"side": side, "hash": sibling_hash})
+        position //= 2
+
+    return proof
+
+
+def verify_merkle_proof(
+    leaf_hash: str,
+    proof: list[dict[str, str]],
+    root_hash: str,
+    index: int,
+) -> bool:
+    current_hash = leaf_hash
+    for step in proof:
+        if step["side"] == "left":
+            current_hash = hash_pair(step["hash"], current_hash)
+        else:
+            current_hash = hash_pair(current_hash, step["hash"])
+    return current_hash == root_hash
 # Task 3
 def header_hash(header: dict) -> str:
 	return sha_256(json.dumps(header, sort_keys=True, separators=(',', ':')))
@@ -97,34 +112,37 @@ def load_chain(filename: str = CHAIN_FILE, author: str = DEFAULT_AUTHOR) -> dict
 
     return data
 # Task 4
-def mine(state: dict, miner: str = DEFAULT_MINER) -> dict:
-	blocks = state["blocks"]
-	previous_block = blocks[-1]
-	records = [f"reward -> {miner}: {DEFAULT_REWARD}"] + list(state["pending_records"])
-	merkle_root_hash = merkle_root(records)
-	nonce = 0
-	while True:
-		timestamp = int(time.time())
-		header = {
-			"version": 1,
-			"previous_hash": previous_block["hash"],
-			"merkle_root": merkle_root_hash,
-			"timestamp": timestamp,
-			"nonce": nonce,
-			"author": miner
-		}
-		h = header_hash(header)
-		if h.startswith(DEFAULT_DIFFICULTY):
-			block = {
-				
-				"header": header,
-				"records": records,
-				"hash": h
-			}
-			blocks.append(block)
-			state["pending_records"].clear()
-			return block
-		nonce += 1
+def mine(state: dict, miner: str = DEFAULT_MINER, difficulty: int | str = DEFAULT_DIFFICULTY) -> dict:
+    blocks = state["blocks"]
+    previous_block = blocks[-1]
+    prev_index = previous_block.get("header", {}).get("index", len(blocks) - 1)
+    records = [f"reward -> {miner}: {DEFAULT_REWARD}"] + list(state["pending_records"])
+    merkle_root_hash = merkle_root(records)
+    prefix = difficulty if isinstance(difficulty, str) else "0" * difficulty
+
+    nonce = 0
+    while True:
+        timestamp = int(time.time())
+        header = {
+            "index": prev_index + 1,
+            "version": 1,
+            "previous_hash": previous_block["hash"],
+            "merkle_root": merkle_root_hash,
+            "timestamp": timestamp,
+            "nonce": nonce,
+            "author": miner,
+        }
+        h = header_hash(header)
+        if h.startswith(prefix):
+            block = {
+                "header": header,
+                "records": records,
+                "hash": h,
+            }
+            blocks.append(block)
+            state["pending_records"].clear()
+            return block
+        nonce += 1
 # Task 5
 def verify_block(block: dict, previous_block: dict | None = None, difficulty: int | str = "00") -> bool:
     header = block.get("header")
