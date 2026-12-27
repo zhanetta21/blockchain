@@ -64,6 +64,23 @@
                 "-320"
             ],
             "hash": "00a9c17dd9c5c6360ebc90b3083851cf1fb3f89ffee9a7a35a00c402ec82d0ed"
+        },
+        {
+            "header": {
+                "index": 4,
+                "version": 1,
+                "previous_hash": "00a9c17dd9c5c6360ebc90b3083851cf1fb3f89ffee9a7a35a00c402ec82d0ed",
+                "merkle_root": "4bd1cbe6d67d91515bc824316af217382f8c5f64478d7133861be8202c4d33ff",
+                "timestamp": 1798364411,
+                "nonce": 11,
+                "author": "Miner1"
+            },
+            "records": [
+                "reward -> Miner1: 10",
+                "150",
+                "150"
+            ],
+            "hash": "007e8587f869e5a4987035be213385c6db33126f09bd656f8b0f1db5238602d1"
         }
     ],
     "pending_records": []

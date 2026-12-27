@@ -256,13 +256,6 @@ def click(filename: str = CHAIN_FILE, miner: str = DEFAULT_MINER, difficulty: in
             break
         else:
             print("Invalid choice. Please enter a number between 0 and 6.")
-def parse_arguments() -> argparse.Namespace:
-	parser = argparse.ArgumentParser(description="Blockchain CLI")
-	parser.add_argument("--filename", type=str, default=CHAIN_FILE, help="Path to the blockchain file")
-	parser.add_argument("--miner", type=str, default=DEFAULT_MINER, help="Miner name")
-	parser.add_argument("--difficulty", type=int, default=2, help="Mining difficulty (number of leading zeros)")
-	parser.add_argument("--author", type=str, default=DEFAULT_AUTHOR, help="Author name")
-	return parser.parse_args()
+
 if __name__ == "__main__":
-	args = parse_arguments()
-	click(filename=args.filename, miner=args.miner, difficulty=args.difficulty, author=args.author)       
+	click(filename=CHAIN_FILE, miner=DEFAULT_MINER, difficulty=2, author=DEFAULT_AUTHOR)       
