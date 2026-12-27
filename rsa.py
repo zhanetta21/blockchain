@@ -31,6 +31,11 @@ def generate_prime(bits=256):
         p = secrets.randbits(bits) | (1 << bits - 1) | 1
         if is_prime(p):
             return p
+def extended_gcd(a,b):
+    if a==0:
+        return b,0,1
+    g,x,y= extended_gcd(b%a,a)
+    return g,y-(b//a)*x,x
 def modinv(a, m):
     g, x, y = extended_gcd(a, m)
     if g != 1:
@@ -43,7 +48,7 @@ def generate_keypair(bits=256):
     phi = (p - 1) * (q - 1)
     e = 65537
     d = modinv(e, phi)
-    return {("public", (e, n)), ("private", (d, n))}
+    return {"public": (e, n), "private": (d, n)}
 def encrypt(message, public_key):
     e, n = public_key
     message_int = int.from_bytes(message.encode('utf-8'), 'big')
@@ -57,3 +62,7 @@ def decrypt(ciphertext_int, private_key):
     message_length = (message_int.bit_length() + 7) // 8
     message_bytes = message_int.to_bytes(message_length, 'big')
     return message_bytes.decode('utf-8')
+if __name__=="__main__":
+    keys=generate_keypair()
+    c=encrypt("Hello",keys["public"])
+    print(decrypt(c,keys["private"]))

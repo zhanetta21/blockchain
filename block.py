@@ -1,6 +1,5 @@
+
 from block1 import merkle_root
-
-
 class Blockchain:
     def __init__(self, filename=CHAIN_FILE):
         self.filename = filename
