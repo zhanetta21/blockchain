@@ -11,7 +11,6 @@ from wallet import address_of
 CHAIN_FILE = "chain.json"
 INITIAL_BALANCE = 100
 
-
 def block_hash(block):
     data = {k: v for k, v in block.items() if k not in ("hash", "signature")}
     return sha_256(json.dumps(data, sort_keys=True))
@@ -20,31 +19,29 @@ def block_hash(block):
 def tx_root(txs):
     return merkle_root([json.dumps(tx, sort_keys=True) for tx in txs])
 
-
 def apply_tx(tx, utxos):
-    """Проверяет транзакцию и обновляет UTXO. При ошибке ValueError."""
     if tx["txid"] != Transaction.txid_of(tx):
-        raise ValueError("Транзакция изменена")
+        raise ValueError("The transaction has been changed.")
     outputs = tx["outputs"]
     if any(type(o["amount"]) is not int or o["amount"] <= 0 for o in outputs):
-        raise ValueError("Сумма должна быть положительной")
+        raise ValueError("The amount must be positive.")
     keys = [item["utxo"] for item in tx["inputs"]]
     if tx["tx_type"] == "faucet":
         if keys or len(outputs) != 1 or outputs[0]["amount"] != INITIAL_BALANCE or outputs[0]["stake"]:
-            raise ValueError("Неверный faucet")
+            raise ValueError("Wrong faucet")
     else:
         if not Transaction.check_signature(tx):
-            raise ValueError("Неверная подпись")
+            raise ValueError("Invalid signature")
         owner = address_of(tx["public_key"])
         if len(set(keys)) != len(keys):
-            raise ValueError("Повтор входа")
+            raise ValueError("Repeat login")
         for key in keys:
             if key not in utxos or utxos[key]["address"] != owner or utxos[key]["stake"]:
-                raise ValueError("Вход недоступен (уже потрачен или чужой)")
+                raise ValueError("Access is denied (already used or unauthorized)")
         if sum(utxos[k]["amount"] for k in keys) != sum(o["amount"] for o in outputs):
-            raise ValueError("Суммы входов и выходов не совпадают")
+            raise ValueError("The sums of inputs and outputs do not match.")
         if any(o["stake"] and o["address"] != owner for o in outputs):
-            raise ValueError("Нельзя делать стейк за другого")
+            raise ValueError("You can’t make a steak for someone else.")
     for key in keys:
         del utxos[key]
     for i, out in enumerate(outputs):
@@ -52,7 +49,6 @@ def apply_tx(tx, utxos):
 
 
 def choose_validator(previous_hash, utxos):
-    """Proof of Stake: шанс пропорционален размеру стейка."""
     stakes = {}
     for u in utxos.values():
         if u["stake"]:
@@ -106,13 +102,13 @@ class Blockchain:
     def faucet(self, wallet):
         everything = [t for b in self.blocks for t in b["transactions"]] + self.pending
         if any(t["tx_type"] == "faucet" and t["outputs"][0]["address"] == wallet.address for t in everything):
-            raise ValueError("Начальный баланс уже выдавался")
+            raise ValueError("The initial balance has already been issued.")
         out = {"address": wallet.address, "amount": INITIAL_BALANCE, "stake": False}
         self.add(Transaction([], [out], "faucet").to_dict())
 
     def send(self, wallet, recipient, amount, stake=False):
         if amount <= 0:
-            raise ValueError("Сумма должна быть положительной")
+            raise ValueError("The amount must be positive.")
         inputs, total = [], 0
         for key, u in self.utxos(include_pending=True).items():
             if u["address"] == wallet.address and not u["stake"]:
@@ -121,7 +117,7 @@ class Blockchain:
                 if total >= amount:
                     break
         if total < amount:
-            raise ValueError("Недостаточно средств (после faucet сначала создай блок)")
+            raise ValueError("Insufficient funds (after faucet, create a block first)")
         outputs = [{"address": recipient, "amount": amount, "stake": stake}]
         if total > amount:
             outputs.append({"address": wallet.address, "amount": total - amount, "stake": False})
@@ -131,12 +127,11 @@ class Blockchain:
 
     def forge(self, wallet):
         if not self.pending:
-            raise ValueError("Нет транзакций")
+            raise ValueError("No transactions")
         previous = self.blocks[-1]
         chosen = choose_validator(previous["hash"], self.utxos())
-        # пока стейков нет, первый блок может создать любой
         if chosen and chosen != wallet.address:
-            raise ValueError(f"Сейчас валидатор другой: {chosen}")
+            raise ValueError(f"Now there’s a different validator: {chosen}")
         block = {"index": len(self.blocks), "previous_hash": previous["hash"],
                  "timestamp": int(time.time()), "validator": wallet.address,
                  "public_key": list(wallet.public_key), "transactions": list(self.pending),
