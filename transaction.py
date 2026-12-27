@@ -1,35 +1,38 @@
-import json,time
-from sha256 import sha_256
+import json
+import time
+
 from digital_signature import sign_message, verify_signature
+from sha256 import sha_256
+
+
 class Transaction:
-    def __init__(self,inputs,outputs,sender_public_key=None,signature=None,tx_type=None):
+    def __init__(self, inputs, outputs, tx_type, public_key=None):
         self.inputs = inputs
         self.outputs = outputs
-        self.sender_public_key = sender_public_key
-        self.signature = signature
-        self.tx_type=tx_type
+        self.tx_type = tx_type
+        self.public_key = list(public_key) if public_key else None
+        self.signature = None
         self.timestamp = time.time()
-    def payload(self):
-        return json.dumps({
-            'inputs': self.inputs,
-            'outputs': self.outputs,
-            'sender_public_key': self.sender_public_key,
-            'tx_type': self.tx_type,
-            'timestamp': self.timestamp
-        }, sort_keys=True)
-    def sign(self, private_key):
-        self.signature = sign_message(self.payload(),private_key)
-    def verify_signature(self):
-        if self.signature is None or self.sender_public_key is None:
-            return False
-        return verify_signature(self.payload(), self.signature, self.sender_public_key)
+
     def to_dict(self):
-        return {
-            'inputs': self.inputs,
-            'outputs': self.outputs,
-            'sender_public_key': self.sender_public_key,
-            'signature': self.signature,
-            'tx_type': self.tx_type,
-            'timestamp': self.timestamp
-        }
- 
+        data = dict(self.__dict__)
+        data["txid"] = self.txid_of(data)
+        return data
+
+    @staticmethod
+    def payload(data):
+        body = {k: v for k, v in data.items() if k not in ("signature", "txid")}
+        return json.dumps(body, sort_keys=True)
+
+    @staticmethod
+    def txid_of(data):
+        return sha_256(Transaction.payload(data))
+
+    def sign(self, private_key):
+        self.signature = sign_message(self.payload(self.__dict__), private_key)
+
+    @staticmethod
+    def check_signature(data):
+        if not data.get("signature") or not data.get("public_key"):
+            return False
+        return verify_signature(Transaction.payload(data), data["signature"], data["public_key"])

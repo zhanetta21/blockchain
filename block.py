@@ -1,135 +1,168 @@
+import json
+import os
+import time
 
 from block1 import merkle_root
+from digital_signature import sign_message, verify_signature
+from sha256 import sha_256
+from transaction import Transaction
+from wallet import address_of
+
+CHAIN_FILE = "chain.json"
+INITIAL_BALANCE = 100
+
+
+def block_hash(block):
+    data = {k: v for k, v in block.items() if k not in ("hash", "signature")}
+    return sha_256(json.dumps(data, sort_keys=True))
+
+
+def tx_root(txs):
+    return merkle_root([json.dumps(tx, sort_keys=True) for tx in txs])
+
+
+def apply_tx(tx, utxos):
+    """Проверяет транзакцию и обновляет UTXO. При ошибке ValueError."""
+    if tx["txid"] != Transaction.txid_of(tx):
+        raise ValueError("Транзакция изменена")
+    outputs = tx["outputs"]
+    if any(type(o["amount"]) is not int or o["amount"] <= 0 for o in outputs):
+        raise ValueError("Сумма должна быть положительной")
+    keys = [item["utxo"] for item in tx["inputs"]]
+    if tx["tx_type"] == "faucet":
+        if keys or len(outputs) != 1 or outputs[0]["amount"] != INITIAL_BALANCE or outputs[0]["stake"]:
+            raise ValueError("Неверный faucet")
+    else:
+        if not Transaction.check_signature(tx):
+            raise ValueError("Неверная подпись")
+        owner = address_of(tx["public_key"])
+        if len(set(keys)) != len(keys):
+            raise ValueError("Повтор входа")
+        for key in keys:
+            if key not in utxos or utxos[key]["address"] != owner or utxos[key]["stake"]:
+                raise ValueError("Вход недоступен (уже потрачен или чужой)")
+        if sum(utxos[k]["amount"] for k in keys) != sum(o["amount"] for o in outputs):
+            raise ValueError("Суммы входов и выходов не совпадают")
+        if any(o["stake"] and o["address"] != owner for o in outputs):
+            raise ValueError("Нельзя делать стейк за другого")
+    for key in keys:
+        del utxos[key]
+    for i, out in enumerate(outputs):
+        utxos[f"{tx['txid']}:{i}"] = out
+
+
+def choose_validator(previous_hash, utxos):
+    """Proof of Stake: шанс пропорционален размеру стейка."""
+    stakes = {}
+    for u in utxos.values():
+        if u["stake"]:
+            stakes[u["address"]] = stakes.get(u["address"], 0) + u["amount"]
+    if not stakes:
+        return None
+    ticket = int(sha_256(previous_hash), 16) % sum(stakes.values())
+    for address in sorted(stakes):
+        ticket -= stakes[address]
+        if ticket < 0:
+            return address
+
+
 class Blockchain:
     def __init__(self, filename=CHAIN_FILE):
         self.filename = filename
-        self.blocks = []
-        self.pending = []
-        self.utxos = {}
         if os.path.exists(filename):
-            self.load()
+            with open(filename, encoding="utf-8") as f:
+                data = json.load(f)
+            self.blocks, self.pending = data["blocks"], data["pending"]
         else:
-            self.create_genesis()
+            genesis = {"index": 0, "previous_hash": "0" * 64, "timestamp": int(time.time()),
+                       "validator": "GENESIS", "transactions": [], "merkle_root": tx_root([])}
+            genesis["hash"] = block_hash(genesis)
+            self.blocks, self.pending = [genesis], []
             self.save()
-
-    def create_genesis(self):
-        self.blocks = [
-            {
-                "index": 0,
-                "previous_hash": "0" * 64,
-                "timestamp": int(time.time()),
-                "validator": "GENESIS",
-                "transactions": [],
-                "merkle_root": merkle_root([]),
-                "nonce": 0,
-                "hash": "",
-            }
-        ]
-        self.blocks[0]["hash"] = self.block_hash(self.blocks[0])
-        self.utxos = {}
-
-    def block_hash(self, block):
-        data = {k: v for k, v in block.items() if k != "hash"}
-        return sha_256(json.dumps(data, sort_keys=True, separators=(",", ":")))
-
-    def load(self):
-        with open(self.filename, encoding="utf-8") as f:
-            data = json.load(f)
-        self.blocks = data["blocks"]
-        self.pending = data.get("pending", [])
-        self.rebuild_utxos()
 
     def save(self):
         with open(self.filename, "w", encoding="utf-8") as f:
             json.dump({"blocks": self.blocks, "pending": self.pending}, f, indent=2)
 
-    def rebuild_utxos(self):
-        self.utxos = {}
-        for block in self.blocks[1:]:
+    def utxos(self, include_pending=False):
+        result = {}
+        for block in self.blocks:
             for tx in block["transactions"]:
-                self.apply_transaction_dict(tx)
+                apply_tx(tx, result)
+        if include_pending:
+            for tx in self.pending:
+                apply_tx(tx, result)
+        return result
 
-    def apply_transaction_dict(self, tx):
-        for item in tx["inputs"]:
-            self.utxos.pop(item["utxo"], None)
-        txid = tx["txid"]
-        for i, out in enumerate(tx["outputs"]):
-            self.utxos[f"{txid}:{i}"] = out
+    def balance(self, address, stake=False):
+        return sum(u["amount"] for u in self.utxos().values()
+                   if u["address"] == address and u["stake"] == stake)
 
-    def create_account(self, wallet):
-        tx = Transaction(
-            [],
-            [{"address": wallet.address, "amount": initial_balance}],
-            tx_type="faucet",
-        )
-        self.pending.append(tx.to_dict())
+    def add(self, tx):
+        apply_tx(tx, self.utxos(include_pending=True))
+        self.pending.append(tx)
         self.save()
-        return tx.txid()
 
-    def balance(self, address):
-        balance = 0
-        for utxo in self.utxos.values():
-            if utxo["address"] == address:
-                balance += utxo["amount"]
-        return balance
-    def transfer(self, sender_wallet, recipient_address, amount):
-        if self.balance(sender_wallet.address) < amount:
-            raise ValueError("Insufficient balance")
-        tx = Transaction.create_transaction(
-            sender_wallet, recipient_address, amount, self.utxos
-        )
-        self.pending.append(tx.to_dict())
+    def faucet(self, wallet):
+        everything = [t for b in self.blocks for t in b["transactions"]] + self.pending
+        if any(t["tx_type"] == "faucet" and t["outputs"][0]["address"] == wallet.address for t in everything):
+            raise ValueError("Начальный баланс уже выдавался")
+        out = {"address": wallet.address, "amount": INITIAL_BALANCE, "stake": False}
+        self.add(Transaction([], [out], "faucet").to_dict())
+
+    def send(self, wallet, recipient, amount, stake=False):
+        if amount <= 0:
+            raise ValueError("Сумма должна быть положительной")
+        inputs, total = [], 0
+        for key, u in self.utxos(include_pending=True).items():
+            if u["address"] == wallet.address and not u["stake"]:
+                inputs.append({"utxo": key})
+                total += u["amount"]
+                if total >= amount:
+                    break
+        if total < amount:
+            raise ValueError("Недостаточно средств (после faucet сначала создай блок)")
+        outputs = [{"address": recipient, "amount": amount, "stake": stake}]
+        if total > amount:
+            outputs.append({"address": wallet.address, "amount": total - amount, "stake": False})
+        tx = Transaction(inputs, outputs, "stake" if stake else "transfer", wallet.public_key)
+        tx.sign(wallet.private_key)
+        self.add(tx.to_dict())
+
+    def forge(self, wallet):
+        if not self.pending:
+            raise ValueError("Нет транзакций")
+        previous = self.blocks[-1]
+        chosen = choose_validator(previous["hash"], self.utxos())
+        # пока стейков нет, первый блок может создать любой
+        if chosen and chosen != wallet.address:
+            raise ValueError(f"Сейчас валидатор другой: {chosen}")
+        block = {"index": len(self.blocks), "previous_hash": previous["hash"],
+                 "timestamp": int(time.time()), "validator": wallet.address,
+                 "public_key": list(wallet.public_key), "transactions": list(self.pending),
+                 "merkle_root": tx_root(self.pending)}
+        block["hash"] = block_hash(block)
+        block["signature"] = sign_message(block["hash"], wallet.private_key)
+        self.blocks.append(block)
+        self.pending = []
         self.save()
-        return tx.txid()
-    def validate_tx(self, tx, working_utxos):
-        if tx["tx_type"] == "faucet":
-            return not tx["inputs"] and all(
-                o["amount"] == initial_balance for o in tx["outputs"]
-            )
-        if not tx.get("signature"):
-            return False
-        # Verify signature and inputs
-        # This is a placeholder; actual implementation would require cryptographic verification
-        return True
-    def stake(self, wallet, amount):
-        if self.balance(wallet.address) < amount:
-            raise ValueError("Insufficient balance to stake")
-        # Create a staking transaction
-        tx = Transaction.create_stake_transaction(wallet, amount)
-        self.pending.append(tx.to_dict())
-        self.save()
-        return tx.txid()
-    def choose_validator(self):
-        # Placeholder for validator selection logic
-        # In a real implementation, this could be based on stake, random selection, etc.
-        if not self.blocks:
-            return None
-        return self.blocks[-1]["validator"]
-    def forge_block(self, validator_wallet):
-        if self.choose_validator() != validator_wallet.address:
-            raise ValueError("This wallet is not the chosen validator")
-        # Create a new block with pending transactions
-        new_block = {
-            "index": len(self.blocks),
-            "previous_hash": self.blocks[-1]["hash"],
-            "timestamp": int(time.time()),
-            "validator": validator_wallet.address,
-            "transactions": self.pending.copy(),
-            "merkle_root": merkle_root(self.pending),
-            "nonce": 0,
-            "hash": "",
-        }
-        new_block["hash"] = self.block_hash(new_block)
-        self.blocks.append(new_block)
-        self.pending.clear()
-        self.save()
-        return new_block
+        return block
+
     def verify_chain(self):
-        for i in range(1, len(self.blocks)):
-            current = self.blocks[i]
-            previous = self.blocks[i - 1]
-            if current["previous_hash"] != previous["hash"]:
+        utxos = {}
+        try:
+            if self.blocks[0]["hash"] != block_hash(self.blocks[0]):
                 return False
-            if current["hash"] != self.block_hash(current):
-                return False
+            for previous, b in zip(self.blocks, self.blocks[1:]):
+                chosen = choose_validator(previous["hash"], utxos)
+                if (b["previous_hash"] != previous["hash"] or b["hash"] != block_hash(b)
+                        or b["merkle_root"] != tx_root(b["transactions"])
+                        or (chosen and chosen != b["validator"])
+                        or address_of(b["public_key"]) != b["validator"]
+                        or not verify_signature(b["hash"], b["signature"], b["public_key"])):
+                    return False
+                for tx in b["transactions"]:
+                    apply_tx(tx, utxos)
+        except (ValueError, KeyError):
+            return False
         return True
