@@ -257,4 +257,4 @@ def click(filename: str = CHAIN_FILE, miner: str = DEFAULT_MINER, difficulty: in
             print("Invalid choice. Please enter a number between 0 and 6.")
 
 if __name__ == "__main__":
-	click(filename=args.filename, miner=args.miner, difficulty=args.difficulty, author=args.author)       
+	click()     

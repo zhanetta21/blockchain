@@ -1,0 +1,19 @@
+{
+    "blocks": [
+        {
+            "header": {
+                "index": 0,
+                "version": 1,
+                "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "merkle_root": "ff5d00018da558bc9d49bf970c1d4655304835092bc9921e84ce685dba768d1f",
+                "timestamp": 1797769462,
+                "author": "Zhanetta"
+            },
+            "records": [
+                "Genesis Block"
+            ],
+            "hash": "cb1b6522638413ae1b9db4565b04823ee676a55af85c357c8ace1c8591ac60c4"
+        }
+    ],
+    "pending_records": []
+}
