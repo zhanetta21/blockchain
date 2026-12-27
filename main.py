@@ -18,40 +18,40 @@ def main():
         print(MENU)
         if wallet:
             print(f"Wallet: {wallet.name}| address: {wallet.address}")
-            choice=input("Choice:").strip()
-            try:
-                if choice=="0":
-                    break
-                elif choice=="1":
-                    name=input("Wallet name:").strip()
-                    if name.isalnum():
-                        wallet=Wallet(name)
-                    else:
-                        print("Only letters and numbers")
-                elif choice=="7":
+        choice=input("Choice:").strip()
+        try:
+            if choice=="0":
+                break
+            elif choice=="1":
+                name=input("Wallet name:").strip()
+                if name.isalnum():
+                    wallet=Wallet(name)
+                else:
+                    print("Only letters and numbers")
+            elif choice=="7":
                     print(json.dumps(chain.blocks,indent=2))
-                elif choice=="8":
+            elif choice=="8":
                     print("Chain is correct"
                     if chain.verify_chain() else "Chain is invalid")
-                elif wallet is None:
+            elif wallet is None:
                     print("Fisrt,choose a wallet")
-                elif choice=="2":
-                    chain.fauset(wallet)
-                    print("Added to the queue. Create a block.")
-                elif choice=="3":
+            elif choice=="2":
+                chain.faucet(wallet)
+                print("Added to the queue. Create a block.")
+            elif choice=="3":
                     recipient=input("Recipient's address:").strip()
                     chain.send(wallet,recipient,int(input("The amount:")))
                     print("Transaction in the queue")
-                elif choice=="4":
+            elif choice=="4":
                     chain.send(wallet,wallet.address,int(input("The amount:")),stake=True)
                     print("Stake in the queue")
-                elif choice=="5":
+            elif choice=="5":
                     print("The block has been created:",chain.forge(wallet)["hash"])
-                elif choice=="6":
+            elif choice=="6":
                     print("Available:",chain.balance(wallet.address),"| in stake:",chain.balance(wallet.address,stake=True))
-                else:
+            else:
                     print("There is no such point")
-            except ValueError as e:
+        except ValueError as e:
                 print("Error:",e)
 
 
